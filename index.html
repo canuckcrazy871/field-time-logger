@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Field Time Logger – City of New Westminster</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg:#f4f6f9;--white:#fff;--blue:#1a5da6;--blue-light:#e8f0fb;--blue-mid:#3a7dd4;
+  --orange:#e06b1a;--orange-light:#fdf0e8;--border:#d0d8e4;--text:#1a2433;
+  --muted:#6b7c93;--danger:#c0392b;--danger-light:#fdf0ef;
+  --success:#1e7e50;--success-light:#e8f7ef;--green:#1e7e50;
+  --break-color:#7c6fa0;--break-light:#f0edf7;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;padding-bottom:calc(80px + env(safe-area-inset-bottom, 0px));font-size:15px}
+#loadingOverlay{position:fixed;inset:0;z-index:999;background:var(--white);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .3s}
+#loadingOverlay.hidden{opacity:0;pointer-events:none}
+.spinner{width:36px;height:36px;border:3px solid var(--blue-light);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+header{position:sticky;top:0;z-index:100;background:var(--white);border-bottom:3px solid var(--blue);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(26,93,166,.08)}
+.header-logo{height:48px;width:auto}
+.header-right{text-align:right}
+.header-title{font-size:1rem;font-weight:700;color:var(--blue);line-height:1.2}
+.header-date{font-size:.72rem;color:var(--muted);margin-top:2px}
+.tab-nav{position:fixed;bottom:0;left:0;right:0;z-index:100;background:var(--white);border-top:2px solid var(--border);display:flex;box-shadow:0 -2px 8px rgba(0,0,0,.06);padding-bottom:env(safe-area-inset-bottom, 0px)}
+.tab-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px 12px;background:none;border:none;color:var(--muted);font-size:.7rem;font-weight:600;letter-spacing:.03em;cursor:pointer;gap:3px;transition:color .15s;text-transform:uppercase;position:relative}
+.tab-btn.active{color:var(--blue)}.tab-btn.active svg{stroke:var(--blue)}
+.tab-btn svg{width:22px;height:22px;stroke:var(--muted);transition:stroke .15s}
+.tab-badge{position:absolute;top:6px;right:calc(50% - 18px);background:var(--orange);color:#fff;font-size:.6rem;font-weight:700;min-width:16px;height:16px;border-radius:8px;padding:0 4px;display:flex;align-items:center;justify-content:center;line-height:1}
+.page{display:none;padding:14px}.page.active{display:block}
+.panel{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.panel-title{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--blue);margin-bottom:14px;padding-bottom:8px;border-bottom:2px solid var(--blue-light);display:flex;align-items:center;gap:6px}
+.panel-title .dot{width:8px;height:8px;border-radius:50%;background:var(--orange);flex-shrink:0}
+.panel-title .dot-travel{width:8px;height:8px;border-radius:50%;background:var(--orange);flex-shrink:0}
+label{display:block;font-size:.7rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;margin-top:14px}
+label:first-of-type{margin-top:0}
+input,select{width:100%;background:var(--white);border:1.5px solid var(--border);color:var(--text);font-family:inherit;font-size:1rem;padding:11px 12px;border-radius:7px;outline:none;transition:border-color .2s,box-shadow .2s;appearance:none;-webkit-appearance:none}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236b7c93' d='M6 8L0 0h12z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}
+input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,93,166,.12)}
+textarea{width:100%;background:var(--white);border:1.5px solid var(--border);color:var(--text);font-family:inherit;font-size:1rem;padding:11px 12px;border-radius:7px;outline:none;resize:vertical;min-height:60px;transition:border-color .2s}
+textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,93,166,.12)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:12px 18px;font-family:inherit;font-size:.88rem;font-weight:700;letter-spacing:.02em;border:none;border-radius:7px;cursor:pointer;transition:opacity .15s,transform .1s;touch-action:manipulation;min-height:48px}
+.btn:active{transform:scale(.96)}
+.btn-blue{background:var(--blue);color:#fff;box-shadow:0 2px 6px rgba(26,93,166,.25)}
+.btn-orange{background:var(--orange);color:#fff;box-shadow:0 2px 6px rgba(224,107,26,.25)}
+.btn-outline{background:var(--white);border:1.5px solid var(--blue);color:var(--blue)}
+.btn-danger{background:var(--white);border:1.5px solid var(--danger);color:var(--danger);padding:8px 12px;min-height:42px;font-size:.82rem}
+.btn-success{background:var(--success);color:#fff}
+.btn-full{width:100%;margin-top:10px}.btn-sm{padding:8px 14px;font-size:.8rem;min-height:42px}
+.btn-row{display:flex;gap:10px;margin-top:14px}.btn-row .btn{flex:1}
+.btn-purple{background:var(--break-color);color:#fff}
+
+/* Timers */
+.timer-widget{background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:14px;margin-top:6px}
+.timer-widget.running{background:var(--success-light);border-color:var(--green)}
+.timer-widget.shift-running{background:var(--blue-light);border-color:var(--blue)}
+.timer-widget.travel-running{background:var(--orange-light);border-color:var(--orange)}
+.timer-display{font-size:2.2rem;font-weight:800;color:var(--text);letter-spacing:.04em;text-align:center;font-variant-numeric:tabular-nums;line-height:1;margin:8px 0}
+.timer-display.running{color:var(--green)}.timer-display.shift-running{color:var(--blue)}.timer-display.travel-running{color:var(--orange)}.timer-display.break-running{color:var(--break-color)}
+.timer-label{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);text-align:center}
+.timer-btn-row{display:flex;gap:8px;margin-top:10px}.timer-btn-row .btn{flex:1;min-height:44px;font-size:.85rem}
+.manual-toggle{font-size:.72rem;color:var(--blue);font-weight:600;cursor:pointer;margin-top:8px;text-align:center;padding:10px 4px;border-radius:4px;min-height:40px;display:flex;align-items:center;justify-content:center}
+.manual-row{display:none;gap:8px;margin-top:6px;align-items:center}.manual-row.open{display:flex}
+.manual-row input{flex:1;padding:9px 12px;font-size:.95rem}.manual-row .btn{flex-shrink:0;min-height:40px;padding:8px 14px;font-size:.8rem}
+
+/* Shift summary */
+.shift-summary{background:var(--blue-light);border:1.5px solid var(--blue);border-radius:8px;padding:12px 14px;margin-top:10px}
+.shift-summary-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:6px;text-align:center}
+.shift-summary .stat-val{font-size:1rem;font-weight:800;color:var(--blue)}
+.shift-summary .stat-val.travel{color:var(--orange)}.shift-summary .stat-val.break-val{color:var(--break-color)}.shift-summary .stat-val.unaccounted{color:var(--muted)}
+.shift-summary .stat-lbl{font-size:.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.day-timeline{height:16px;border-radius:8px;overflow:hidden;display:flex;margin-top:10px;background:var(--bg);border:1px solid var(--border)}
+.day-timeline .seg{height:100%;min-width:2px;transition:width .3s}
+.seg-site{background:var(--blue)}.seg-travel{background:var(--orange)}.seg-break{background:var(--break-color)}.seg-unaccounted{background:#cdd5e0}
+.timeline-legend{display:flex;gap:12px;margin-top:6px;flex-wrap:wrap}
+.timeline-legend span{font-size:.58rem;font-weight:600;color:var(--muted);display:flex;align-items:center;gap:4px}
+.timeline-legend .ldot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.overtime-alert{background:#fff3cd;border:1.5px solid #ffc107;border-radius:8px;padding:8px 14px;margin-top:8px;font-size:.78rem;color:#856404;font-weight:600;display:none;text-align:center}
+.overtime-alert.show{display:block}
+
+/* Break inline */
+.break-inline{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:8px;border:1.5px solid var(--border);background:var(--bg);transition:all .2s}
+.break-inline.active{background:var(--break-light);border-color:var(--break-color)}
+.break-inline-info{flex:1}.break-inline-label{font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.break-inline.active .break-inline-label{color:var(--break-color)}
+.break-inline-time{font-size:1.1rem;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text)}
+.break-inline.active .break-inline-time{color:var(--break-color)}
+
+/* Crew group pills */
+.group-pills{display:flex;gap:6px;flex-wrap:wrap;padding:2px 0 8px}
+.group-pill{flex-shrink:0;padding:10px 16px;border-radius:20px;font-size:.8rem;font-weight:700;border:1.5px solid var(--border);background:var(--white);color:var(--muted);cursor:pointer;transition:all .15s;white-space:nowrap;min-height:42px}
+.group-pill.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.group-pill .gp-count{font-weight:400;opacity:.7;margin-left:3px}
+
+/* Crew chips — compact tag grid */
+.crew-summary{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--blue-light);border:1.5px solid var(--blue);border-radius:8px;cursor:pointer;margin-top:4px;transition:all .15s}
+.crew-summary:active{transform:scale(.98)}
+.crew-summary-text{font-size:.82rem;font-weight:700;color:var(--blue)}
+.crew-summary-arrow{font-size:.7rem;color:var(--blue);transition:transform .2s}
+.crew-summary-arrow.open{transform:rotate(180deg)}
+.crew-grid{display:none;flex-wrap:wrap;gap:5px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+.crew-grid.open{display:flex}
+.crew-tag{display:inline-flex;align-items:center;gap:4px;padding:10px 12px;border-radius:6px;font-size:.78rem;font-weight:600;cursor:pointer;transition:all .12s;border:1.5px solid var(--border);background:var(--bg);color:var(--muted);min-height:40px}
+.crew-tag.active{background:var(--blue-light);border-color:var(--blue);color:var(--blue)}
+.crew-tag.departed{background:var(--danger-light);border-color:#e6b8b3;color:var(--danger);text-decoration:line-through;opacity:.7}
+.crew-tag .ct-dot{width:6px;height:6px;border-radius:50%;background:var(--border);flex-shrink:0}
+.crew-tag.active .ct-dot{background:var(--blue)}
+.crew-tag.departed .ct-dot{background:var(--danger)}
+
+/* Crew group manager on Crew tab */
+.group-card{background:var(--bg);border:1.5px solid var(--border);border-radius:8px;padding:12px;margin-bottom:8px}
+.group-card-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.group-card-name{font-weight:700;font-size:.9rem;color:var(--blue);flex:1}
+.group-card-count{font-size:.72rem;color:var(--muted);font-weight:600}
+.group-members{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.group-member-tag{padding:3px 8px;border-radius:4px;font-size:.68rem;font-weight:600;background:var(--blue-light);color:var(--blue);border:1px solid var(--blue)}
+.group-edit-list{margin-top:8px}
+.group-edit-row{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:.85rem}
+.group-edit-row input[type="checkbox"]{width:20px;height:20px;accent-color:var(--blue)}
+
+/* Active banner */
+.active-banner{border-radius:8px;padding:8px 14px;margin-bottom:10px;display:none;align-items:center;gap:10px;font-size:.82rem;font-weight:700}
+.active-banner.show{display:flex}
+.active-banner.travel-active{background:var(--orange-light);border:1.5px solid var(--orange);color:var(--orange)}
+.active-banner .ab-pulse{width:8px;height:8px;border-radius:50%;background:var(--orange);animation:gpsPulse 1.5s infinite;flex-shrink:0}
+.active-banner .ab-time{margin-left:auto;font-variant-numeric:tabular-nums;font-size:1rem}
+@keyframes gpsPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
+
+/* Today summary */
+.today-summary{background:var(--bg);border:1.5px solid var(--border);border-radius:8px;padding:10px 14px;margin-top:14px;display:flex;align-items:center;justify-content:space-between}
+.today-summary .ts-label{font-size:.72rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.today-summary .ts-val{font-size:.88rem;font-weight:800;color:var(--blue)}
+
+/* Result box */
+.result-box{background:var(--blue-light);border:1.5px solid var(--blue);border-radius:8px;padding:12px 14px;margin-top:14px;display:flex;justify-content:space-between;align-items:center}
+.result-label{font-size:.68rem;font-weight:600;color:var(--blue);text-transform:uppercase;letter-spacing:.06em;line-height:1.5}
+.result-value{font-size:1.6rem;font-weight:800;color:var(--blue);text-align:right;line-height:1}
+
+/* Log cards */
+.log-card{background:var(--white);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.04);border-left:4px solid var(--orange)}
+.log-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
+.log-card-date{font-weight:800;font-size:1rem;color:var(--blue)}
+.log-card-site{font-size:.78rem;color:var(--muted);margin-top:2px;font-weight:500}
+.log-card-notes{font-size:.78rem;color:var(--muted);font-style:italic;margin-top:4px}
+.log-card-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--bg);border-radius:7px;padding:10px;margin-bottom:10px;text-align:center}
+.stat-val{font-size:1rem;font-weight:800;color:var(--blue)}.stat-val.travel{color:var(--orange)}.stat-val.break-val{color:var(--break-color)}
+.stat-lbl{font-size:.55rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+.crew-tags{display:flex;flex-wrap:wrap;gap:4px}
+.tag{background:var(--orange-light);border:1px solid #f0c9a8;border-radius:4px;padding:3px 8px;font-size:.68rem;color:var(--orange);font-weight:600}
+.tag.departed{opacity:.5;text-decoration:line-through}
+.day-summary{background:var(--blue-light);border:1px solid var(--blue);border-radius:8px;padding:10px 14px;margin-bottom:6px}
+.day-summary-header{font-weight:800;font-size:.85rem;color:var(--blue);margin-bottom:6px}
+.day-summary-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center}
+.day-summary-stats .stat-val{font-size:.9rem}
+.filter-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.filter-bar input[type="date"]{padding:8px 10px;font-size:.85rem}
+.filter-bar select{padding:8px 10px;font-size:.85rem}
+.filter-bar .btn{min-height:40px;padding:8px 12px;font-size:.8rem}
+.db-warn{background:#fff3cd;border:1px solid #ffc107;border-radius:7px;padding:10px 14px;font-size:.78rem;color:#856404;margin-bottom:14px;display:none}.db-warn.show{display:block}
+.modal-overlay{position:fixed;inset:0;z-index:500;background:rgba(26,36,51,.5);display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--white);border-radius:16px 16px 0 0;padding:20px 16px 32px;width:100%;max-width:640px;transform:translateY(100%);transition:transform .25s ease-out;max-height:90vh;overflow-y:auto}
+.modal-overlay.open .modal{transform:translateY(0)}
+.modal-title{font-weight:800;font-size:1rem;color:var(--blue);margin-bottom:16px}
+.modal-close{float:right;background:none;border:none;font-size:1.4rem;color:var(--muted);cursor:pointer;line-height:1;margin-top:-2px}
+.toast{position:fixed;bottom:calc(88px + env(safe-area-inset-bottom, 0px));left:50%;transform:translateX(-50%) translateY(10px);background:var(--blue);color:#fff;font-size:.88rem;font-weight:700;padding:10px 24px;border-radius:30px;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap;z-index:600;box-shadow:0 4px 16px rgba(26,93,166,.3);max-width:calc(100vw - 40px);text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}.toast.error{background:var(--danger)}.toast.ok{background:var(--success)}
+.empty-msg{text-align:center;color:var(--muted);padding:40px 20px;font-size:.82rem;line-height:1.8}
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.gps-bar{background:var(--success-light);border:1.5px solid var(--green);border-radius:8px;padding:10px 14px;margin-bottom:14px;display:none;font-size:.78rem;color:var(--green);font-weight:600}
+.gps-bar.show{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.gps-bar .gps-pulse{width:10px;height:10px;border-radius:50%;background:var(--green);animation:gpsPulse 1.5s infinite}
+.gps-status{font-size:.65rem;color:var(--muted);font-style:italic}
+/* Sync indicator */
+.sync-indicator{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:12px;font-size:.65rem;font-weight:700;cursor:pointer;transition:all .15s;min-height:28px}
+.sync-ok{background:var(--success-light);color:var(--green)}
+.sync-pending{background:var(--orange-light);color:var(--orange)}
+.sync-error{background:var(--danger-light);color:var(--danger)}
+.sync-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.sync-ok .sync-dot{background:var(--green)}.sync-pending .sync-dot{background:var(--orange);animation:gpsPulse 1.5s infinite}.sync-error .sync-dot{background:var(--danger)}
+.settings-section{margin-top:14px;border-top:1.5px solid var(--border);padding-top:14px}
+.settings-section label{margin-top:10px}
+.settings-section label:first-of-type{margin-top:0}
+@media(min-width:600px){body{max-width:640px;margin:0 auto}}
+</style>
+</head>
+<body>
+<div id="loadingOverlay"><div class="spinner"></div><div style="font-size:.85rem;color:var(--muted)">Loading…</div></div>
+<header>
+  <img class="header-logo" src="https://www.newwestcity.ca/images/NW_logo_primary-2C.svg" alt="City of New Westminster" onerror="this.style.display='none';document.getElementById('logoFallback').style.display='block'">
+  <div id="logoFallback" style="display:none;font-weight:800;color:var(--blue);font-size:.9rem;line-height:1.3">City of<br>New Westminster</div>
+  <div class="header-right">
+    <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end">
+      <div class="sync-indicator sync-ok" id="syncIndicator" onclick="manualSync()" title="Tap to sync"><span class="sync-dot"></span><span id="syncText">—</span></div>
+    </div>
+    <div class="header-title">Field Time Logger</div>
+    <div class="header-date" id="headerDate"></div>
+  </div>
+</header>
+
+<!-- ══ LOG PAGE ══ -->
+<div class="page active" id="page-log">
+  <div class="db-warn" id="dbWarn">⚠️ Database unavailable — data saved in memory only.</div>
+  <div class="gps-bar" id="gpsBar"><div style="display:flex;align-items:center;gap:8px"><div class="gps-pulse"></div><span id="gpsBarText">GPS Active</span></div><button class="btn btn-sm btn-outline" style="min-height:32px;padding:4px 10px;font-size:.72rem" onclick="toggleGPS()">Stop</button></div>
+
+  <!-- 1. CREW + SHIFT (merged) -->
+  <div class="panel">
+    <div class="panel-title"><span class="dot"></span>Crew & Shift</div>
+
+    <!-- Crew group quick-select -->
+    <div style="font-size:.7rem;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Select Crew</div>
+    <div class="group-pills" id="groupPills">
+      <div class="group-pill active" onclick="selectAllCrew()">All <span class="gp-count" id="gpAllCount"></span></div>
+      <div class="group-pill" onclick="selectNoneCrew()">None</div>
+    </div>
+
+    <!-- Crew: collapsible summary + compact grid -->
+    <div class="crew-summary" id="crewSummary" onclick="toggleCrewExpand()">
+      <span class="crew-summary-text" id="crewSummaryText">18 active</span>
+      <span class="crew-summary-arrow" id="crewArrow">▼</span>
+    </div>
+    <div class="crew-grid" id="dayCrewList"></div>
+    <div style="font-size:.75rem;color:var(--muted);margin-top:4px" id="noDayCrewMsg"></div>
+
+    <!-- Shift timer -->
+    <div style="margin-top:14px;border-top:1.5px solid var(--blue-light);padding-top:14px">
+      <div class="timer-widget shift-running" id="shiftWidget">
+        <div class="timer-label" id="shiftLabel">SHIFT NOT STARTED</div>
+        <div class="timer-display shift-running" id="shiftDisplay">00:00:00</div>
+        <div class="timer-btn-row">
+          <button class="btn btn-blue" id="shiftPunchBtn" onclick="toggleShift()">Punch In</button>
+          <button class="btn btn-outline btn-sm" onclick="resetShift()" id="shiftResetBtn" style="display:none">Reset</button>
+        </div>
+        <div class="manual-toggle" onclick="toggleManual('shiftManual')">▼ Manual end time</div>
+        <div class="manual-row" id="shiftManual"><input type="time" id="shiftManualTime"><button class="btn btn-outline btn-sm" onclick="applyManualShiftEnd()">Set End</button></div>
+        <div style="font-size:.68rem;color:var(--muted);margin-top:4px" id="shiftStartLabel"></div>
+      </div>
+    </div>
+
+    <!-- Break inline -->
+    <div class="break-inline" id="breakInline">
+      <div class="break-inline-info"><div class="break-inline-label" id="breakInlineLabel">Break</div><div class="break-inline-time" id="breakInlineTime">00:00:00</div></div>
+      <button class="btn btn-purple btn-sm" id="breakBtn" onclick="toggleBreakTimer()" style="min-height:44px;font-size:.78rem">☕ Break</button>
+      <button class="btn btn-outline btn-sm" onclick="resetBreakTimer()" style="min-height:44px;padding:6px 10px;font-size:.72rem">↻</button>
+    </div>
+    <div class="manual-toggle" onclick="toggleManual('breakManual')">▼ Set break manually</div>
+    <div class="manual-row" id="breakManual"><input type="text" id="breakManualHours" placeholder="e.g. 0.5 or 0:30" inputmode="decimal"><button class="btn btn-outline btn-sm" onclick="applyManualBreakHours()">Set</button></div>
+
+    <div class="overtime-alert" id="overtimeAlert">⚠️ Shift exceeded 8 hours — overtime</div>
+
+    <!-- Summary -->
+    <div class="shift-summary" id="shiftSummary" style="display:none">
+      <div style="font-size:.65rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--blue);margin-bottom:8px">Today's Totals</div>
+      <div class="shift-summary-grid">
+        <div><div class="stat-val" id="sumShift">0.00</div><div class="stat-lbl">Shift</div></div>
+        <div><div class="stat-val" id="sumSite">0.00</div><div class="stat-lbl">Site</div></div>
+        <div><div class="stat-val travel" id="sumTravel">0.00</div><div class="stat-lbl">Travel</div></div>
+        <div><div class="stat-val break-val" id="sumBreak">0.00</div><div class="stat-lbl">Break</div></div>
+        <div><div class="stat-val unaccounted" id="sumOther">0.00</div><div class="stat-lbl">Other</div></div>
+      </div>
+      <div class="day-timeline" id="dayTimeline"></div>
+      <div class="timeline-legend">
+        <span><span class="ldot" style="background:var(--blue)"></span>Site</span>
+        <span><span class="ldot" style="background:var(--orange)"></span>Travel</span>
+        <span><span class="ldot" style="background:var(--break-color)"></span>Break</span>
+        <span><span class="ldot" style="background:#cdd5e0"></span>Other</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. TRAVEL TIMER -->
+  <div class="panel">
+    <div class="panel-title"><span class="dot-travel"></span>Travel Timer</div>
+    <p style="font-size:.75rem;color:var(--muted);margin-bottom:10px">Start when driving between sites. Auto-stops when you start the site timer.</p>
+    <div class="timer-widget" id="travelWidget">
+      <div class="timer-label" id="travelLabel">NOT TRAVELING</div>
+      <div class="timer-display" id="travelDisplay">00:00:00</div>
+      <div class="timer-btn-row">
+        <button class="btn btn-orange btn-sm" id="travelBtn" onclick="toggleTravelTimer()">🚗 Start Travel</button>
+        <button class="btn btn-outline btn-sm" onclick="resetTravelTimer()">Reset</button>
+      </div>
+      <div class="manual-toggle" onclick="toggleManual('travelManual')">▼ Enter manually</div>
+      <div class="manual-row" id="travelManual"><input type="text" id="travelManualHours" placeholder="e.g. 1.5 or 1:30" inputmode="decimal"><button class="btn btn-outline btn-sm" onclick="applyManualTravelHours()">Set</button></div>
+    </div>
+  </div>
+
+  <!-- Travel banner -->
+  <div class="active-banner travel-active" id="travelBanner"><div class="ab-pulse"></div><span>🚗 Traveling</span><span class="ab-time" id="travelBannerTime">00:00:00</span></div>
+
+  <!-- 3. SITE ENTRY -->
+  <div class="panel">
+    <div class="panel-title"><span class="dot"></span>Site Entry</div>
+    <label>Date</label><input type="date" id="entryDate">
+    <label>Site</label><select id="siteSelect"><option value="">— add sites on Sites tab —</option></select>
+    <label>Time on Site</label>
+    <div class="timer-widget" id="siteTimerWidget">
+      <div class="timer-label" id="siteTimerLabel">TIMER STOPPED</div>
+      <div class="timer-display" id="siteTimerDisplay">00:00:00</div>
+      <div class="timer-btn-row">
+        <button class="btn btn-success btn-sm" id="siteTimerBtn" onclick="toggleSiteTimer()">▶ Start Timer</button>
+        <button class="btn btn-outline btn-sm" onclick="resetSiteTimer()">Reset</button>
+      </div>
+      <div class="manual-toggle" onclick="toggleManual('siteManual')">▼ Enter manually</div>
+      <div class="manual-row" id="siteManual"><input type="text" id="siteManualHours" placeholder="e.g. 2.5 or 2:30" inputmode="decimal"><button class="btn btn-outline btn-sm" onclick="applyManualSiteHours()">Set</button></div>
+    </div>
+    <div class="result-box"><div class="result-label">Total Crew Hours<br><span id="crewCalcSub">0 crew × 0.00 hrs</span></div><div><div class="result-value" id="totalCrewHours">0.00</div></div></div>
+    <label>Notes (optional)</label><textarea id="entryNotes" placeholder="Rain delay, equipment issue…"></textarea>
+    <div class="today-summary" id="todaySummary" style="display:none"><div class="ts-label">Logged today</div><div><span class="ts-val" id="todayEntryCount">0</span><span style="font-size:.72rem;color:var(--muted);margin-left:4px">entries</span> · <span class="ts-val" id="todaySiteTotal">0.00</span><span style="font-size:.72rem;color:var(--muted);margin-left:2px">site hrs</span></div></div>
+    <div class="btn-row"><button class="btn btn-blue" onclick="addEntry()">+ Log Entry</button><button class="btn btn-outline" onclick="clearEntryForm()">Clear</button></div>
+  </div>
+</div>
+
+<!-- ══ HISTORY PAGE ══ -->
+<div class="page" id="page-history">
+  <div class="section-header"><div style="font-weight:800;font-size:1.05rem;color:var(--blue)">Time Log</div><div style="display:flex;gap:8px"><button class="btn btn-danger btn-sm" onclick="clearLog()">Clear All</button><button class="btn btn-success btn-sm" onclick="exportExcel()">⬇ Excel</button></div></div>
+  <div class="filter-bar">
+    <input type="date" id="filterFrom" onchange="renderLog()">
+    <input type="date" id="filterTo" onchange="renderLog()">
+    <select id="filterSite" onchange="renderLog()"><option value="">All Sites</option></select>
+    <button class="btn btn-outline btn-sm" onclick="clearFilter()">Clear</button>
+  </div>
+  <div id="filterIndicator" style="display:none;background:var(--orange-light);border:1px solid var(--orange);border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:.76rem;font-weight:600;color:var(--orange);align-items:center;justify-content:space-between">
+    <span id="filterIndicatorText"></span>
+    <span style="cursor:pointer;font-size:.9rem" onclick="clearFilter()">✕</span>
+  </div>
+  <div id="logTotals" style="display:none;background:var(--blue-light);border:1.5px solid var(--blue);border-radius:8px;padding:10px 14px;margin-bottom:12px">
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center">
+      <div><div class="stat-val" style="font-size:.9rem" id="ltEntries">0</div><div class="stat-lbl">Entries</div></div>
+      <div><div class="stat-val" style="font-size:.9rem" id="ltSite">0.00</div><div class="stat-lbl">Site Hrs</div></div>
+      <div><div class="stat-val travel" style="font-size:.9rem" id="ltTravel">0.00</div><div class="stat-lbl">Travel</div></div>
+      <div><div class="stat-val break-val" style="font-size:.9rem" id="ltBreak">0.00</div><div class="stat-lbl">Break</div></div>
+      <div><div class="stat-val" style="font-size:.9rem" id="ltCrew">0.00</div><div class="stat-lbl">Crew Hrs</div></div>
+    </div>
+  </div>
+  <div id="logCards"></div>
+</div>
+
+<!-- ══ SITES PAGE ══ -->
+<div class="page" id="page-sites">
+  <div class="panel">
+    <div class="panel-title"><span class="dot"></span>Work Sites</div>
+    <p style="font-size:.75rem;color:var(--muted);margin-bottom:14px">Tap 📍 to save GPS for geofencing.</p>
+    <div id="siteRows"></div>
+    <button class="btn btn-outline btn-full" onclick="addSiteRow()">+ Add Site</button>
+    <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between"><div><div style="font-size:.78rem;font-weight:700;color:var(--text)">GPS Geofence Assist</div><div style="font-size:.68rem;color:var(--muted);margin-top:2px">Auto-detect nearby sites.</div></div>
+      <label style="margin:0;position:relative;width:48px;height:26px;cursor:pointer"><input type="checkbox" id="gpsToggle" onchange="toggleGPS()" style="display:none"><span style="position:absolute;inset:0;background:var(--border);border-radius:13px;transition:background .2s" id="gpsTrack"></span><span style="position:absolute;top:3px;left:3px;width:20px;height:20px;background:var(--white);border-radius:50%;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)" id="gpsKnob"></span></label></div>
+      <div style="font-size:.68rem;color:var(--muted);margin-top:6px" id="gpsStatusText"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CREW PAGE ══ -->
+<div class="page" id="page-crew">
+  <!-- Roster -->
+  <div class="panel">
+    <div class="panel-title"><span class="dot"></span>Crew Roster</div>
+    <p style="font-size:.75rem;color:var(--muted);margin-bottom:14px">Add your regular crew members.</p>
+    <div id="rosterList"></div>
+    <button class="btn btn-blue btn-full" onclick="addRosterRow()">+ Add Crew Member</button>
+  </div>
+  <!-- Groups -->
+  <div class="panel">
+    <div class="panel-title"><span class="dot"></span>Crew Groups</div>
+    <p style="font-size:.75rem;color:var(--muted);margin-bottom:14px">Pre-assign members to groups for quick selection on the Log tab.</p>
+    <div id="groupList"></div>
+    <button class="btn btn-outline btn-full" onclick="openGroupModal()">+ New Group</button>
+  </div>
+  <!-- Sync Settings -->
+  <div class="panel">
+    <div class="panel-title"><span class="dot"></span>Sync Settings</div>
+    <p style="font-size:.75rem;color:var(--muted);margin-bottom:14px">Connect to Google Sheets so all entries sync to a central spreadsheet your admin can view.</p>
+    <label>Your Name (Crew Lead)</label>
+    <input type="text" id="settingsName" placeholder="e.g. John Smith">
+    <label>Google Sheets API URL</label>
+    <input type="url" id="settingsUrl" placeholder="https://script.google.com/macros/s/...">
+    <p style="font-size:.68rem;color:var(--muted);margin-top:4px">Paste the Web App URL from your deployed Google Apps Script. See the setup guide for instructions.</p>
+    <button class="btn btn-blue btn-full" onclick="saveSettings()">Save Settings</button>
+    <div id="syncStats" style="margin-top:12px;font-size:.75rem;color:var(--muted)"></div>
+  </div>
+</div>
+
+<!-- Bottom Nav -->
+<nav class="tab-nav">
+  <button class="tab-btn active" id="tab-log" onclick="showPage('log',this)"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="12" y2="17"/></svg>Log</button>
+  <button class="tab-btn" id="tab-history" onclick="showPage('history',this)"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>History<span class="tab-badge" id="historyBadge" style="display:none"></span></button>
+  <button class="tab-btn" id="tab-sites" onclick="showPage('sites',this)"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Sites</button>
+  <button class="tab-btn" id="tab-crew" onclick="showPage('crew',this)"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>Crew</button>
+</nav>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="editModal" onclick="closeEditModal(event)"><div class="modal">
+  <button class="modal-close" onclick="closeEditModal()">✕</button><div class="modal-title">Edit Entry</div>
+  <input type="hidden" id="editId"><label>Date</label><input type="date" id="editDate"><label>Site</label><select id="editSite"></select>
+  <label>Site Hours</label><input type="text" id="editSiteHours" placeholder="e.g. 3.5" inputmode="decimal">
+  <label>Shift Hours</label><input type="text" id="editShiftHours" placeholder="e.g. 8.0" inputmode="decimal">
+  <label>Travel Hours</label><input type="text" id="editTravelHours" placeholder="e.g. 1.5" inputmode="decimal">
+  <label>Break Hours</label><input type="text" id="editBreakHours" placeholder="e.g. 0.5" inputmode="decimal">
+  <label>Notes</label><textarea id="editNotes" style="min-height:60px"></textarea>
+  <div class="btn-row" style="margin-top:16px"><button class="btn btn-blue" onclick="saveEdit()">Save Changes</button><button class="btn btn-outline" onclick="closeEditModal()">Cancel</button></div>
+</div></div>
+
+<!-- Group Modal -->
+<div class="modal-overlay" id="groupModal" onclick="closeGroupModal(event)"><div class="modal">
+  <button class="modal-close" onclick="closeGroupModal()">✕</button><div class="modal-title" id="groupModalTitle">New Crew Group</div>
+  <input type="hidden" id="groupEditId">
+  <label>Group Name</label><input type="text" id="groupNameInput" placeholder="e.g. Crew Alpha">
+  <label style="margin-top:14px">Members</label>
+  <div id="groupMemberCheckboxes"></div>
+  <div class="btn-row" style="margin-top:16px"><button class="btn btn-blue" onclick="saveGroup()">Save Group</button><button class="btn btn-outline" onclick="closeGroupModal()">Cancel</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function snapHours(h){const n=parseFloat(h);return isNaN(n)?0:Math.round(n*100)/100}
+function hrs(v){const n=parseFloat(v);return isNaN(n)?'0.00':n.toFixed(2)}
+function formatDate(iso){if(!iso||!iso.includes('-'))return iso||'';const[y,m,d]=iso.split('-');return`${m}/${d}/${y}`}
+function parseHoursInput(s){s=String(s).trim();if(s.includes(':')){const[h,m]=s.split(':').map(Number);if(isNaN(h)||isNaN(m))return null;return snapHours(h+m/60)}const n=parseFloat(s);return isNaN(n)?null:snapHours(n)}
+function fmtTime(sec){const h=Math.floor(sec/3600),m=Math.floor((sec%3600)/60),s=sec%60;return`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`}
+function secToHrs(sec){return Math.round(sec/36)/100}
+let toastTimer=null;function showToast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className='toast show'+(type?' '+type:'');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600)}
+function toggleManual(id){document.getElementById(id).classList.toggle('open')}
+
+// ═══════════════════════ DB ══════════════════════════════════════
+const DB_NAME='FieldTimeLoggerDB',DB_VER=2,ST={entries:'entries',roster:'roster',sites:'sites',shift:'shift'};
+let db=null;
+function openDB(){return new Promise((res,rej)=>{if(!window.indexedDB){rej(new Error('no idb'));return}const r=indexedDB.open(DB_NAME,DB_VER);r.onupgradeneeded=e=>{const d=e.target.result;['entries','roster','sites','shift'].forEach(s=>{if(!d.objectStoreNames.contains(s))d.createObjectStore(s,{keyPath:'id'})})};r.onsuccess=e=>res(e.target.result);r.onerror=e=>rej(e.target.error)})}
+function dbGetAll(s){return new Promise((r,j)=>{if(!db){r([]);return}const t=db.transaction(s,'readonly'),q=t.objectStore(s).getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)})}
+function dbGet(s,k){return new Promise((r,j)=>{if(!db){r(null);return}const t=db.transaction(s,'readonly'),q=t.objectStore(s).get(k);q.onsuccess=()=>r(q.result??null);q.onerror=()=>j(q.error)})}
+function dbPut(s,o){return new Promise((r,j)=>{if(!db){r();return}const t=db.transaction(s,'readwrite'),q=t.objectStore(s).put(o);q.onsuccess=()=>r();q.onerror=()=>j(q.error)})}
+function dbDelete(s,k){return new Promise((r,j)=>{if(!db){r();return}const t=db.transaction(s,'readwrite'),q=t.objectStore(s).delete(k);q.onsuccess=()=>r();q.onerror=()=>j(q.error)})}
+function dbClear(s){return new Promise((r,j)=>{if(!db){r();return}const t=db.transaction(s,'readwrite'),q=t.objectStore(s).clear();q.onsuccess=()=>r();q.onerror=()=>j(q.error)})}
+
+// ═══════════════════════ STATE ════════════════════════════════════
+let sites=[],roster=[],logEntries=[],crewGroups=[];
+let shiftState={id:'shift',running:false,startEpoch:null,elapsedSec:0};
+let travelState={id:'travel',running:false,startEpoch:null,elapsedSec:0};
+let breakState={id:'break',running:false,startEpoch:null,elapsedSec:0};
+let siteState={id:'siteTimer',running:false,startEpoch:null,elapsedSec:0};
+let shiftInterval=null,travelInterval=null,breakInterval=null,siteTimerInterval=null;
+// dayCrew: [{rosterId, active, departedTime}]
+let dayCrew=[];
+let activeGroupId=null; // currently selected group, null = custom/all
+let gpsWatchId=null,gpsEnabled=false,lastGpsCoords=null,currentGeofenceSite=null;
+
+// Timer helpers
+function getLiveSec(st){return st.running?st.elapsedSec+Math.floor((Date.now()-st.startEpoch)/1000):st.elapsedSec}
+function startTS(st){st.running=true;st.startEpoch=Date.now()}
+function stopTS(st){if(st.running){st.elapsedSec+=Math.floor((Date.now()-st.startEpoch)/1000);st.running=false;st.startEpoch=null}}
+function resetTS(st){st.running=false;st.startEpoch=null;st.elapsedSec=0}
+async function saveTS(st){await dbPut(ST.shift,st)}
+
+// ═══════════════════════ INIT ════════════════════════════════════
+async function init(){
+  const today=new Date();
+  document.getElementById('entryDate').value=today.toISOString().split('T')[0];
+  document.getElementById('headerDate').textContent=today.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+  try{db=await openDB()}catch(e){console.warn('IDB unavailable',e);document.getElementById('dbWarn').classList.add('show')}
+  [logEntries,roster,sites]=await Promise.all([dbGetAll(ST.entries),dbGetAll(ST.roster),dbGetAll(ST.sites)]);
+  logEntries.sort((a,b)=>b.date.localeCompare(a.date));
+  if(!sites.length){sites=[{id:uid(),name:'Century House'},{id:uid(),name:'Library'},{id:uid(),name:'Terry Hughes'},{id:uid(),name:'McBride Berm'},{id:uid(),name:'Moody (6th & 10th)'},{id:uid(),name:'Moody (8th & 10th)'},{id:uid(),name:'Moody Clock'},{id:uid(),name:'Rocky Point (6th & 5th)'},{id:uid(),name:'Fire Hall #2'},{id:uid(),name:'Fire Hall #3'},{id:uid(),name:'Ewen Ave'},{id:uid(),name:'Animal Services'}];for(const s of sites)await dbPut(ST.sites,s)}
+  // Seed roster, groups, and sites (version-flagged)
+  const seedFlag=await dbGet(ST.shift,'seedV2');
+  if(!seedFlag){
+    // Reseed sites
+    await dbClear(ST.sites);sites=[];
+    const siteNames=['Century House','Library','Terry Hughes','McBride Berm','Moody (6th & 10th)','Moody (8th & 10th)','Moody Clock','Rocky Point (6th & 5th)','Fire Hall #2','Fire Hall #3','Ewen Ave','Animal Services'];
+    for(const n of siteNames){const s={id:uid(),name:n};sites.push(s);await dbPut(ST.sites,s)}
+    // Reseed roster
+    await dbClear(ST.roster);roster=[];
+    const names=['Tracy','Myles','Victor','Christine','Michelle','Matt','Bethany','Mila','Elix','Kai','Arik','Martin','Hayley','Devin','Adam','Edwin','Bennett','Carlo'];
+    for(const n of names){const r={id:'cr_'+n.toLowerCase(),name:n,defaultHours:8};roster.push(r);await dbPut(ST.roster,r)}
+    const gd=[
+      {name:'Uptown',members:['Tracy','Myles','Victor','Christine']},
+      {name:'Queenspark',members:['Michelle','Matt','Bethany','Mila']},
+      {name:'Cityhall',members:['Elix','Michelle','Kai','Arik']},
+      {name:'Queensborough',members:['Martin','Hayley','Devin','Adam']},
+      {name:'G1',members:['Edwin','Bennett','Carlo']},
+    ];
+    crewGroups=gd.map(g=>({id:uid(),name:g.name,memberIds:g.members.map(n=>'cr_'+n.toLowerCase())}));
+    await dbPut(ST.shift,{id:'crewGroups',groups:crewGroups});
+    await dbPut(ST.shift,{id:'seedV2',done:true});
+  }
+  // Load crew groups
+  const savedGroups=await dbGet(ST.shift,'crewGroups');
+  if(savedGroups)crewGroups=savedGroups.groups||[];
+  // Restore timers
+  for(const[k,ref]of[['shift',shiftState],['travel',travelState],['break',breakState],['siteTimer',siteState]]){const s=await dbGet(ST.shift,k);if(s)Object.assign(ref,s)}
+  if(shiftState.running)startShiftInterval();updateShiftUI();
+  if(travelState.running)startTravelInterval();updateTravelUI();
+  if(breakState.running)startBreakInterval();updateBreakUI();
+  if(siteState.running)startSiteInterval();updateSiteTimerUI();
+  rebuildDayCrew();renderSiteRows();refreshSiteSelect();renderRosterList();renderGroupList();renderDayCrewList();renderGroupPills();
+  updateBadge();updateShiftSummary();updateBanners();updateCalc();updateTodaySummary();
+  document.getElementById('loadingOverlay').classList.add('hidden');
+}
+
+// ═══════════════════════ NAV ═════════════════════════════════════
+function showPage(n,b){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+n).classList.add('active');b.classList.add('active');if(n==='history')renderLog();if(n==='crew'){renderRosterList();renderGroupList()}if(n==='sites')renderSiteRows()}
+function updateBadge(){const b=document.getElementById('historyBadge');if(logEntries.length){b.textContent=logEntries.length>99?'99+':logEntries.length;b.style.display='flex'}else b.style.display='none'}
+
+// ═══════════════════════ CREW GROUPS ═════════════════════════════
+async function saveCrewGroups(){await dbPut(ST.shift,{id:'crewGroups',groups:crewGroups})}
+
+function renderGroupPills(){
+  const c=document.getElementById('groupPills');
+  const allCount=roster.length;
+  let html=`<div class="group-pill${activeGroupId===null?' active':''}" onclick="selectAllCrew()">All <span class="gp-count">(${allCount})</span></div>`;
+  html+=`<div class="group-pill" onclick="selectNoneCrew()">None</div>`;
+  for(const g of crewGroups){
+    const count=g.memberIds.filter(id=>roster.find(r=>r.id===id)).length;
+    html+=`<div class="group-pill${activeGroupId===g.id?' active':''}" onclick="selectGroup('${esc(g.id)}')">${esc(g.name)} <span class="gp-count">(${count})</span></div>`;
+  }
+  c.innerHTML=html;
+  document.getElementById('gpAllCount');
+}
+
+function selectAllCrew(){
+  activeGroupId=null;
+  dayCrew.forEach(d=>{d.active=true;d.departedTime=null});
+  crewExpanded=false;
+  renderDayCrewList();renderGroupPills();updateCalc();updateShiftUI();
+}
+function selectNoneCrew(){
+  activeGroupId='__none__';
+  dayCrew.forEach(d=>{d.active=false;d.departedTime=null});
+  crewExpanded=false;
+  renderDayCrewList();renderGroupPills();updateCalc();updateShiftUI();
+}
+function selectGroup(gid){
+  const g=crewGroups.find(x=>x.id===gid);if(!g)return;
+  activeGroupId=gid;
+  dayCrew.forEach(d=>{d.active=g.memberIds.includes(d.rosterId);d.departedTime=null});
+  crewExpanded=false;
+  renderDayCrewList();renderGroupPills();updateCalc();updateShiftUI();
+  showToast(`${g.name}: ${g.memberIds.filter(id=>roster.find(r=>r.id===id)).length} members selected`,'ok');
+}
+
+// ═══════════════════════ DAY CREW ════════════════════════════════
+function rebuildDayCrew(){for(const r of roster){if(!dayCrew.find(d=>d.rosterId===r.id))dayCrew.push({rosterId:r.id,active:true,departedTime:null})}dayCrew=dayCrew.filter(d=>roster.find(r=>r.id===d.rosterId))}
+function getActiveCrew(){return dayCrew.filter(d=>d.active)}
+
+let crewExpanded=false;
+function toggleCrewExpand(){
+  crewExpanded=!crewExpanded;
+  document.getElementById('dayCrewList').classList.toggle('open',crewExpanded);
+  document.getElementById('crewArrow').classList.toggle('open',crewExpanded);
+}
+
+function toggleDayCrewChip(rid){
+  const d=dayCrew.find(x=>x.rosterId===rid);if(!d)return;
+  if(shiftState.running&&d.active){
+    d.active=false;d.departedTime=new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    showToast('Marked as left early','');
+  } else if(!d.active&&d.departedTime){
+    d.active=true;d.departedTime=null;showToast('Crew member restored','ok');
+  } else {
+    d.active=!d.active;
+  }
+  activeGroupId='__custom__';
+  renderDayCrewList();renderGroupPills();updateCalc();updateShiftUI();
+}
+
+function renderDayCrewList(){
+  rebuildDayCrew();
+  const c=document.getElementById('dayCrewList'),msg=document.getElementById('noDayCrewMsg');
+  if(!roster.length){c.innerHTML='';msg.textContent='Add crew members on the Crew tab.';updateCrewSummary();return}
+  msg.textContent='';
+  c.innerHTML=dayCrew.map(d=>{
+    const r=roster.find(x=>x.id===d.rosterId);if(!r)return'';
+    const name=r.name||'?';
+    const cls=d.departedTime?'crew-tag departed':d.active?'crew-tag active':'crew-tag';
+    return`<div class="${cls}" onclick="toggleDayCrewChip('${esc(d.rosterId)}')"><span class="ct-dot"></span>${esc(name)}</div>`;
+  }).join('');
+  // Keep expanded state
+  c.classList.toggle('open',crewExpanded);
+  updateCrewSummary();
+}
+
+function updateCrewSummary(){
+  const active=getActiveCrew().length;
+  const departed=dayCrew.filter(d=>d.departedTime).length;
+  const groupName=activeGroupId&&activeGroupId!=='__custom__'&&activeGroupId!=='__none__'?crewGroups.find(g=>g.id===activeGroupId)?.name:null;
+  let text=groupName?`${groupName} · ${active} active`:`${active} active`;
+  if(departed)text+=` · ${departed} left early`;
+  if(!active)text='No crew selected';
+  document.getElementById('crewSummaryText').textContent=text;
+}
+
+// ═══════════════════════ SHIFT ═══════════════════════════════════
+function toggleShift(){
+  if(!shiftState.running){
+    if(!getActiveCrew().length){showToast('Select at least one crew member first',true);return}
+    startTS(shiftState);startShiftInterval();
+  }else{
+    stopTS(shiftState);clearInterval(shiftInterval);shiftInterval=null;
+    if(travelState.running){stopTS(travelState);clearInterval(travelInterval);travelInterval=null;saveTS(travelState);updateTravelUI()}
+    if(breakState.running){stopTS(breakState);clearInterval(breakInterval);breakInterval=null;saveTS(breakState);updateBreakUI()}
+    if(siteState.running){stopTS(siteState);clearInterval(siteTimerInterval);siteTimerInterval=null;saveTS(siteState);updateSiteTimerUI()}
+  }
+  saveTS(shiftState);updateShiftUI();renderDayCrewList();updateBanners()
+}
+function startShiftInterval(){clearInterval(shiftInterval);shiftInterval=setInterval(()=>{document.getElementById('shiftDisplay').textContent=fmtTime(getLiveSec(shiftState));updateShiftSummary();document.getElementById('overtimeAlert').classList.toggle('show',secToHrs(getLiveSec(shiftState))>=8)},1000)}
+function resetShift(){if(!confirm('Reset shift timer?'))return;clearInterval(shiftInterval);shiftInterval=null;resetTS(shiftState);saveTS(shiftState);updateShiftUI();updateShiftSummary();renderDayCrewList();document.getElementById('overtimeAlert').classList.remove('show')}
+async function applyManualShiftEnd(){const v=document.getElementById('shiftManualTime').value;if(!v){showToast('Enter an end time',true);return}const[h,m]=v.split(':').map(Number);const now=new Date(),endMs=new Date(now.getFullYear(),now.getMonth(),now.getDate(),h,m,0).getTime(),startMs=shiftState.startEpoch||endMs;let d=Math.floor((endMs-startMs)/1000);if(d<0)d+=86400;shiftState.elapsedSec=d;shiftState.running=false;shiftState.startEpoch=null;clearInterval(shiftInterval);shiftInterval=null;saveTS(shiftState);updateShiftUI();showToast('Shift end time set','ok')}
+function updateShiftUI(){
+  const run=shiftState.running,live=getLiveSec(shiftState);
+  const d=document.getElementById('shiftDisplay'),l=document.getElementById('shiftLabel'),b=document.getElementById('shiftPunchBtn'),rb=document.getElementById('shiftResetBtn'),sl=document.getElementById('shiftStartLabel'),w=document.getElementById('shiftWidget');
+  d.textContent=fmtTime(live);
+  if(run){l.textContent='SHIFT IN PROGRESS';b.textContent='Punch Out';b.className='btn btn-danger';rb.style.display='none';w.className='timer-widget shift-running';if(shiftState.startEpoch)sl.textContent='Started at '+new Date(shiftState.startEpoch).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}
+  else if(live>0){l.textContent='SHIFT COMPLETE';b.textContent='Start New Shift';b.className='btn btn-blue';rb.style.display='inline-flex';w.className='timer-widget';sl.textContent=`Total: ${secToHrs(live).toFixed(2)} hrs`}
+  else{l.textContent='SHIFT NOT STARTED';b.textContent=`Punch In for ${getActiveCrew().length} Crew`;b.className='btn btn-blue';rb.style.display='none';w.className='timer-widget';sl.textContent=''}
+}
+function updateShiftSummary(){
+  const sH=secToHrs(getLiveSec(shiftState)),today=new Date().toISOString().split('T')[0];
+  const loggedSH=logEntries.filter(e=>e.date===today).reduce((a,e)=>a+(parseFloat(e.siteHrs)||0),0);
+  const curSH=secToHrs(getLiveSec(siteState)),totSH=snapHours(loggedSH+curSH);
+  const tH=secToHrs(getLiveSec(travelState)),bH=secToHrs(getLiveSec(breakState)),oH=Math.max(0,snapHours(sH-totSH-tH-bH));
+  const el=document.getElementById('shiftSummary');
+  if(sH>0||totSH>0||tH>0||bH>0){el.style.display='block';document.getElementById('sumShift').textContent=sH.toFixed(2);document.getElementById('sumSite').textContent=totSH.toFixed(2);document.getElementById('sumTravel').textContent=tH.toFixed(2);document.getElementById('sumBreak').textContent=bH.toFixed(2);document.getElementById('sumOther').textContent=oH.toFixed(2);const tot=sH||1;document.getElementById('dayTimeline').innerHTML=`<div class="seg seg-site" style="width:${(totSH/tot*100).toFixed(1)}%"></div><div class="seg seg-travel" style="width:${(tH/tot*100).toFixed(1)}%"></div><div class="seg seg-break" style="width:${(bH/tot*100).toFixed(1)}%"></div><div class="seg seg-unaccounted" style="width:${(oH/tot*100).toFixed(1)}%"></div>`}else el.style.display='none';
+}
+
+// ═══════════════════════ TRAVEL ══════════════════════════════════
+function toggleTravelTimer(){if(!travelState.running){if(siteState.running){stopTS(siteState);clearInterval(siteTimerInterval);siteTimerInterval=null;saveTS(siteState);updateSiteTimerUI();showToast('Site timer paused','')}if(breakState.running){stopTS(breakState);clearInterval(breakInterval);breakInterval=null;saveTS(breakState);updateBreakUI()}startTS(travelState);startTravelInterval()}else{stopTS(travelState);clearInterval(travelInterval);travelInterval=null}saveTS(travelState);updateTravelUI();updateBanners();updateShiftSummary()}
+function startTravelInterval(){clearInterval(travelInterval);travelInterval=setInterval(()=>{const s=getLiveSec(travelState);document.getElementById('travelDisplay').textContent=fmtTime(s);document.getElementById('travelBannerTime').textContent=fmtTime(s);updateShiftSummary()},1000)}
+function resetTravelTimer(){if(travelState.running){clearInterval(travelInterval);travelInterval=null}resetTS(travelState);saveTS(travelState);updateTravelUI();updateBanners();updateShiftSummary()}
+function applyManualTravelHours(){const h=parseHoursInput(document.getElementById('travelManualHours').value);if(h===null||h<0){showToast('Enter valid hours',true);return}if(travelState.running){clearInterval(travelInterval);travelInterval=null}travelState.running=false;travelState.startEpoch=null;travelState.elapsedSec=Math.round(h*3600);saveTS(travelState);updateTravelUI();updateBanners();updateShiftSummary();showToast(`Travel set to ${h.toFixed(2)} hrs`,'ok')}
+function updateTravelUI(){const run=travelState.running,sec=getLiveSec(travelState);const d=document.getElementById('travelDisplay'),l=document.getElementById('travelLabel'),b=document.getElementById('travelBtn'),w=document.getElementById('travelWidget');d.textContent=fmtTime(sec);d.className=run?'timer-display travel-running':'timer-display';if(run){l.textContent='TRAVELING';b.textContent='⏹ Stop Travel';b.className='btn btn-danger btn-sm';w.className='timer-widget travel-running'}else if(sec>0){l.textContent=`TRAVEL: ${secToHrs(sec).toFixed(2)} HRS`;b.textContent='🚗 Start Travel';b.className='btn btn-orange btn-sm';w.className='timer-widget'}else{l.textContent='NOT TRAVELING';b.textContent='🚗 Start Travel';b.className='btn btn-orange btn-sm';w.className='timer-widget'}}
+function updateBanners(){document.getElementById('travelBanner').classList.toggle('show',travelState.running)}
+
+// ═══════════════════════ BREAK ═══════════════════════════════════
+function toggleBreakTimer(){if(!breakState.running){if(siteState.running){stopTS(siteState);clearInterval(siteTimerInterval);siteTimerInterval=null;saveTS(siteState);updateSiteTimerUI();showToast('Site timer paused','')}if(travelState.running){stopTS(travelState);clearInterval(travelInterval);travelInterval=null;saveTS(travelState);updateTravelUI()}startTS(breakState);startBreakInterval()}else{stopTS(breakState);clearInterval(breakInterval);breakInterval=null}saveTS(breakState);updateBreakUI();updateBanners();updateShiftSummary()}
+function startBreakInterval(){clearInterval(breakInterval);breakInterval=setInterval(()=>{document.getElementById('breakInlineTime').textContent=fmtTime(getLiveSec(breakState));updateShiftSummary()},1000)}
+function resetBreakTimer(){if(breakState.running){clearInterval(breakInterval);breakInterval=null}resetTS(breakState);saveTS(breakState);updateBreakUI();updateShiftSummary()}
+function applyManualBreakHours(){const h=parseHoursInput(document.getElementById('breakManualHours').value);if(h===null||h<0){showToast('Enter valid hours',true);return}if(breakState.running){clearInterval(breakInterval);breakInterval=null}breakState.running=false;breakState.startEpoch=null;breakState.elapsedSec=Math.round(h*3600);saveTS(breakState);updateBreakUI();updateShiftSummary();showToast(`Break set to ${h.toFixed(2)} hrs`,'ok')}
+function updateBreakUI(){const run=breakState.running,sec=getLiveSec(breakState);const l=document.getElementById('breakInlineLabel'),t=document.getElementById('breakInlineTime'),b=document.getElementById('breakBtn'),el=document.getElementById('breakInline');t.textContent=fmtTime(sec);if(run){l.textContent='ON BREAK';b.textContent='⏹ End';b.className='btn btn-danger btn-sm';el.className='break-inline active'}else if(sec>0){l.textContent=`Break: ${secToHrs(sec).toFixed(2)} hrs`;b.textContent='☕ Break';b.className='btn btn-purple btn-sm';el.className='break-inline'}else{l.textContent='Break';b.textContent='☕ Break';b.className='btn btn-purple btn-sm';el.className='break-inline'}}
+
+// ═══════════════════════ SITE TIMER ══════════════════════════════
+function toggleSiteTimer(){if(!siteState.running){if(travelState.running){stopTS(travelState);clearInterval(travelInterval);travelInterval=null;saveTS(travelState);updateTravelUI();showToast('Travel stopped — on site','ok')}if(breakState.running){stopTS(breakState);clearInterval(breakInterval);breakInterval=null;saveTS(breakState);updateBreakUI();showToast('Break ended — on site','ok')}startTS(siteState);startSiteInterval();updateBanners()}else{stopTS(siteState);clearInterval(siteTimerInterval);siteTimerInterval=null}saveTS(siteState);updateSiteTimerUI();updateShiftSummary()}
+function startSiteInterval(){clearInterval(siteTimerInterval);siteTimerInterval=setInterval(()=>{document.getElementById('siteTimerDisplay').textContent=fmtTime(getLiveSec(siteState));updateCalc();updateShiftSummary()},1000)}
+function resetSiteTimer(){if(siteState.running){clearInterval(siteTimerInterval);siteTimerInterval=null}resetTS(siteState);saveTS(siteState);updateSiteTimerUI();updateCalc();updateShiftSummary()}
+function applyManualSiteHours(){const h=parseHoursInput(document.getElementById('siteManualHours').value);if(h===null||h<0){showToast('Enter valid hours',true);return}if(siteState.running){clearInterval(siteTimerInterval);siteTimerInterval=null}siteState.running=false;siteState.startEpoch=null;siteState.elapsedSec=Math.round(h*3600);saveTS(siteState);updateSiteTimerUI();updateCalc();updateShiftSummary();showToast(`Site hours set to ${h.toFixed(2)}`,'ok')}
+function updateSiteTimerUI(){const run=siteState.running,sec=getLiveSec(siteState);const d=document.getElementById('siteTimerDisplay'),l=document.getElementById('siteTimerLabel'),b=document.getElementById('siteTimerBtn'),w=document.getElementById('siteTimerWidget');d.textContent=fmtTime(sec);d.className=run?'timer-display running':'timer-display';if(run){l.textContent='TIMER RUNNING';b.textContent='⏹ Stop Timer';b.className='btn btn-danger btn-sm';w.className='timer-widget running'}else{l.textContent=sec>0?`STOPPED: ${secToHrs(sec).toFixed(2)} HRS`:'TIMER STOPPED';b.textContent='▶ Start Timer';b.className='btn btn-success btn-sm';w.className='timer-widget'}}
+function getSiteHours(){const sec=getLiveSec(siteState);if(sec>0)return secToHrs(sec);const h=parseHoursInput(document.getElementById('siteManualHours').value);return h!==null&&h>0?h:0}
+
+// ═══════════════════════ CALC ════════════════════════════════════
+function updateCalc(){const sH=getSiteHours(),ac=getActiveCrew(),tot=snapHours(ac.length*sH);document.getElementById('totalCrewHours').textContent=tot.toFixed(2);document.getElementById('crewCalcSub').textContent=`${ac.length} crew × ${sH.toFixed(2)} hrs`}
+function updateTodaySummary(){const today=new Date().toISOString().split('T')[0],te=logEntries.filter(e=>e.date===today),el=document.getElementById('todaySummary');if(te.length){el.style.display='flex';document.getElementById('todayEntryCount').textContent=te.length;document.getElementById('todaySiteTotal').textContent=te.reduce((a,e)=>a+(parseFloat(e.siteHrs)||0),0).toFixed(2)}else el.style.display='none'}
+
+// ═══════════════════════ LOG ENTRY ═══════════════════════════════
+async function addEntry(){
+  const date=document.getElementById('entryDate').value,site=document.getElementById('siteSelect').value,siteHrs=getSiteHours(),notes=document.getElementById('entryNotes').value.trim();
+  if(!date){showToast('Select a date',true);return}if(!site){showToast('Select a site',true);return}if(siteHrs<=0){showToast('Enter hours > 0',true);return}
+  const active=getActiveCrew();if(!active.length){showToast('No active crew',true);return}
+  const crewData=active.map(d=>{const r=roster.find(x=>x.id===d.rosterId);return{name:(r?.name?.trim()||'Unnamed'),hours:siteHrs}});
+  const departed=dayCrew.filter(d=>!d.active&&d.departedTime).map(d=>{const r=roster.find(x=>x.id===d.rosterId);return{name:(r?.name?.trim()||'Unnamed'),departedAt:d.departedTime}});
+  const entry={id:uid(),date,site,siteHrs,shiftHrs:secToHrs(getLiveSec(shiftState))||null,travelHrs:secToHrs(getLiveSec(travelState))||null,breakHrs:secToHrs(getLiveSec(breakState))||null,crew:crewData,departedCrew:departed.length?departed:null,crewCount:crewData.length,totalCrewHrs:snapHours(active.length*siteHrs),notes:notes||null,synced:false};
+  logEntries.unshift(entry);await dbPut(ST.entries,entry);updateBadge();showToast('Entry logged ✓','ok');clearEntryForm();updateShiftSummary();updateTodaySummary();updateSyncIndicator();
+  // Auto-sync to Google Sheets
+  if(syncSettings.sheetsUrl)setTimeout(syncNow,500);
+}
+async function deleteEntry(id){if(!confirm('Delete this entry?'))return;logEntries=logEntries.filter(e=>e.id!==id);await dbDelete(ST.entries,id);updateBadge();renderLog();updateShiftSummary();updateTodaySummary()}
+async function clearLog(){if(!confirm('Clear ALL entries?'))return;logEntries=[];await dbClear(ST.entries);updateBadge();renderLog();updateShiftSummary();updateTodaySummary()}
+function clearEntryForm(){document.getElementById('entryDate').value=new Date().toISOString().split('T')[0];document.getElementById('entryNotes').value='';const s=document.getElementById('siteSelect');if(s.options.length)s.selectedIndex=0;resetSiteTimer();updateCalc()}
+
+// ═══════════════════════ EDIT MODAL ══════════════════════════════
+function openEditModal(id){const e=logEntries.find(x=>x.id===id);if(!e)return;document.getElementById('editId').value=e.id;document.getElementById('editDate').value=e.date;refreshSiteSelect();document.getElementById('editSite').value=e.site;document.getElementById('editSiteHours').value=hrs(e.siteHrs);document.getElementById('editShiftHours').value=e.shiftHrs?hrs(e.shiftHrs):'';document.getElementById('editTravelHours').value=e.travelHrs?hrs(e.travelHrs):'';document.getElementById('editBreakHours').value=e.breakHrs?hrs(e.breakHrs):'';document.getElementById('editNotes').value=e.notes||'';document.getElementById('editModal').classList.add('open')}
+function closeEditModal(ev){if(ev&&ev.target!==document.getElementById('editModal'))return;document.getElementById('editModal').classList.remove('open')}
+async function saveEdit(){const id=document.getElementById('editId').value,e=logEntries.find(x=>x.id===id);if(!e)return;const sH=parseHoursInput(document.getElementById('editSiteHours').value);if(sH===null||sH<=0){showToast('Enter valid site hours',true);return}e.date=document.getElementById('editDate').value;e.site=document.getElementById('editSite').value;e.siteHrs=sH;e.shiftHrs=parseHoursInput(document.getElementById('editShiftHours').value.trim())||null;e.travelHrs=parseHoursInput(document.getElementById('editTravelHours').value.trim())||null;e.breakHrs=parseHoursInput(document.getElementById('editBreakHours').value.trim())||null;e.totalCrewHrs=e.crewCount*sH;e.notes=document.getElementById('editNotes').value.trim()||null;logEntries.sort((a,b)=>b.date.localeCompare(a.date));await dbPut(ST.entries,e);closeEditModal();showToast('Updated','ok');renderLog();updateShiftSummary()}
+
+// ═══════════════════════ GROUP MODAL ═════════════════════════════
+function openGroupModal(editId){
+  document.getElementById('groupEditId').value=editId||'';
+  document.getElementById('groupModalTitle').textContent=editId?'Edit Crew Group':'New Crew Group';
+  const g=editId?crewGroups.find(x=>x.id===editId):null;
+  document.getElementById('groupNameInput').value=g?g.name:'';
+  const c=document.getElementById('groupMemberCheckboxes');
+  c.innerHTML=roster.map(r=>{
+    const checked=g?g.memberIds.includes(r.id):false;
+    return`<div class="group-edit-row"><input type="checkbox" value="${esc(r.id)}" ${checked?'checked':''}><span>${esc(r.name||'(unnamed)')}</span></div>`;
+  }).join('')||'<div style="color:var(--muted);font-size:.82rem">Add crew members to the roster first.</div>';
+  document.getElementById('groupModal').classList.add('open');
+}
+function closeGroupModal(ev){if(ev&&ev.target!==document.getElementById('groupModal'))return;document.getElementById('groupModal').classList.remove('open')}
+async function saveGroup(){
+  const name=document.getElementById('groupNameInput').value.trim();
+  if(!name){showToast('Enter a group name',true);return}
+  const memberIds=[...document.querySelectorAll('#groupMemberCheckboxes input:checked')].map(i=>i.value);
+  if(!memberIds.length){showToast('Select at least one member',true);return}
+  const editId=document.getElementById('groupEditId').value;
+  if(editId){const g=crewGroups.find(x=>x.id===editId);if(g){g.name=name;g.memberIds=memberIds}}
+  else{crewGroups.push({id:uid(),name,memberIds})}
+  await saveCrewGroups();closeGroupModal();renderGroupList();renderGroupPills();showToast(`Group "${name}" saved`,'ok');
+}
+async function deleteGroup(id){crewGroups=crewGroups.filter(g=>g.id!==id);await saveCrewGroups();renderGroupList();renderGroupPills();showToast('Group deleted','ok')}
+
+function renderGroupList(){
+  const c=document.getElementById('groupList');
+  if(!crewGroups.length){c.innerHTML='<div class="empty-msg" style="padding:16px 0">No groups yet. Groups let you quickly select preset crews.</div>';return}
+  c.innerHTML=crewGroups.map(g=>{
+    const members=g.memberIds.map(id=>{const r=roster.find(x=>x.id===id);return r?r.name||'(unnamed)':null}).filter(Boolean);
+    return`<div class="group-card">
+      <div class="group-card-header">
+        <span class="group-card-name">${esc(g.name)}</span>
+        <span class="group-card-count">${members.length} members</span>
+        <button class="btn btn-outline btn-sm" style="padding:4px 8px;min-height:28px;font-size:.7rem" onclick="openGroupModal('${esc(g.id)}')">Edit</button>
+        <button class="btn btn-danger btn-sm" style="padding:4px 8px;min-height:28px;font-size:.7rem" onclick="deleteGroup('${esc(g.id)}')">✕</button>
+      </div>
+      <div class="group-members">${members.map(n=>`<span class="group-member-tag">${esc(n)}</span>`).join('')}</div>
+    </div>`}).join('');
+}
+
+// ═══════════════════════ HISTORY ═════════════════════════════════
+function clearFilter(){document.getElementById('filterFrom').value='';document.getElementById('filterTo').value='';document.getElementById('filterSite').value='';renderLog()}
+function populateFilterSites(){
+  const sel=document.getElementById('filterSite');if(!sel)return;
+  const usedSites=[...new Set(logEntries.map(e=>e.site))].sort();
+  const prev=sel.value;
+  sel.innerHTML='<option value="">All Sites</option>'+usedSites.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  if(prev&&usedSites.includes(prev))sel.value=prev;
+}
+function renderLog(){
+  populateFilterSites();
+  const c=document.getElementById('logCards');if(!c)return;
+  const from=document.getElementById('filterFrom').value,to=document.getElementById('filterTo').value,siteFilter=document.getElementById('filterSite').value;
+  let f=logEntries;
+  if(from)f=f.filter(e=>e.date>=from);
+  if(to)f=f.filter(e=>e.date<=to);
+  if(siteFilter)f=f.filter(e=>e.site===siteFilter);
+
+  // Filter indicator
+  const ind=document.getElementById('filterIndicator'),indText=document.getElementById('filterIndicatorText');
+  const hasFilter=from||to||siteFilter;
+  if(hasFilter){
+    const parts=[];
+    if(from||to)parts.push(`Date: ${from?formatDate(from):'start'} → ${to?formatDate(to):'now'}`);
+    if(siteFilter)parts.push(`Site: ${siteFilter}`);
+    indText.textContent=`Filtered: ${parts.join(' · ')} — ${f.length} of ${logEntries.length} entries`;
+    ind.style.display='flex';
+  } else ind.style.display='none';
+
+  // Totals bar
+  const totBar=document.getElementById('logTotals');
+  if(f.length){
+    totBar.style.display='block';
+    document.getElementById('ltEntries').textContent=f.length;
+    document.getElementById('ltSite').textContent=f.reduce((a,e)=>a+(parseFloat(e.siteHrs)||0),0).toFixed(2);
+    document.getElementById('ltTravel').textContent=f.reduce((a,e)=>a+(parseFloat(e.travelHrs)||0),0).toFixed(2);
+    document.getElementById('ltBreak').textContent=f.reduce((a,e)=>a+(parseFloat(e.breakHrs)||0),0).toFixed(2);
+    document.getElementById('ltCrew').textContent=f.reduce((a,e)=>a+(parseFloat(e.totalCrewHrs)||0),0).toFixed(2);
+  } else totBar.style.display='none';
+
+  if(!f.length){c.innerHTML=`<div class="empty-msg">${logEntries.length?'No entries match filters.':'No entries yet.'}</div>`;return}
+  const byDate={};for(const e of f){if(!byDate[e.date])byDate[e.date]=[];byDate[e.date].push(e)}
+  c.innerHTML=Object.keys(byDate).sort((a,b)=>b.localeCompare(a)).map(date=>{
+    const ents=byDate[date],totS=ents.reduce((a,e)=>a+(parseFloat(e.siteHrs)||0),0),totC=ents.reduce((a,e)=>a+(parseFloat(e.totalCrewHrs)||0),0);
+    const sE=ents.find(e=>e.shiftHrs),sH=sE?parseFloat(sE.shiftHrs):null,tE=ents.find(e=>e.travelHrs!=null),tH=tE?parseFloat(tE.travelHrs):null,bE=ents.find(e=>e.breakHrs!=null),bH=bE?parseFloat(bE.breakHrs):null;
+    const ds=ents.length>1?`<div class="day-summary"><div class="day-summary-header">${formatDate(date)} — ${ents.length} entries</div><div class="day-summary-stats"><div><div class="stat-val">${sH!=null?sH.toFixed(2):'—'}</div><div class="stat-lbl">Shift</div></div><div><div class="stat-val">${totS.toFixed(2)}</div><div class="stat-lbl">Site</div></div><div><div class="stat-val travel">${tH!=null?tH.toFixed(2):'—'}</div><div class="stat-lbl">Travel</div></div><div><div class="stat-val break-val">${bH!=null?bH.toFixed(2):'—'}</div><div class="stat-lbl">Break</div></div><div><div class="stat-val">${totC.toFixed(2)}</div><div class="stat-lbl">Crew</div></div></div></div>`:'';
+    return ds+ents.map(e=>{
+      const tags=(Array.isArray(e.crew)?e.crew:[]).map(c=>`<span class="tag">${esc(c.name)} · ${hrs(c.hours)}h</span>`).join('')+(Array.isArray(e.departedCrew)?e.departedCrew:[]).map(c=>`<span class="tag departed">${esc(c.name)} · left ${esc(c.departedAt||'')}</span>`).join('');
+      return`<div class="log-card"><div class="log-card-header"><div><div class="log-card-date">${esc(formatDate(e.date))}</div><div class="log-card-site">${esc(e.site)}</div>${e.notes?`<div class="log-card-notes">${esc(e.notes)}</div>`:''}</div><div style="display:flex;gap:6px;flex-shrink:0"><button class="btn btn-outline btn-sm" onclick="openEditModal('${esc(e.id)}')">Edit</button><button class="btn btn-danger btn-sm" onclick="deleteEntry('${esc(e.id)}')">✕</button></div></div><div class="log-card-stats"><div><div class="stat-val">${hrs(e.siteHrs)}</div><div class="stat-lbl">Site</div></div><div><div class="stat-val">${e.shiftHrs?hrs(e.shiftHrs):'—'}</div><div class="stat-lbl">Shift</div></div><div><div class="stat-val travel">${e.travelHrs!=null?hrs(e.travelHrs):'—'}</div><div class="stat-lbl">Travel</div></div><div><div class="stat-val break-val">${e.breakHrs!=null?hrs(e.breakHrs):'—'}</div><div class="stat-lbl">Break</div></div><div><div class="stat-val">${hrs(e.totalCrewHrs)}</div><div class="stat-lbl">Crew</div></div></div><div class="crew-tags">${tags||'<span class="tag" style="color:var(--muted)">No crew</span>'}</div></div>`}).join('')}).join('');
+}
+
+// ═══════════════════════ SITES ═══════════════════════════════════
+function renderSiteRows(){
+  const c=document.getElementById('siteRows');if(!c)return;
+  const active=sites.filter(s=>!s.archived),archived=sites.filter(s=>s.archived);
+  if(!sites.length){c.innerHTML='<div class="empty-msg" style="padding:16px 0">No sites.</div>';refreshSiteSelect();return}
+  let html=active.map(s=>{const g=s.lat!=null;return`<div style="margin-bottom:10px;padding:10px;background:var(--bg);border-radius:8px;border:1px solid var(--border)"><div style="display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:6px;margin-bottom:${g?'6':'0'}px"><input type="text" placeholder="Site name" value="${esc(s.name)}" oninput="updateSiteName('${esc(s.id)}',this.value)"><button class="btn btn-outline btn-sm" onclick="archiveSite('${esc(s.id)}')" style="font-size:.66rem;padding:4px 8px;min-height:36px" title="Archive site">📦</button><button class="btn btn-danger" style="padding:6px;min-height:36px;width:36px;font-size:.8rem" onclick="removeSiteRow('${esc(s.id)}')">✕</button></div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><button class="btn btn-outline btn-sm" onclick="setSiteGPS('${esc(s.id)}')" style="font-size:.7rem;padding:4px 8px;min-height:30px">📍 ${g?'Update':'Set'} GPS</button>${g?`<button class="btn btn-danger btn-sm" onclick="clearSiteGPS('${esc(s.id)}')" style="font-size:.7rem;padding:4px 8px;min-height:30px">Clear</button><span class="gps-status">✓ ${s.lat.toFixed(4)}, ${s.lng.toFixed(4)}</span>`:`<span class="gps-status">No GPS</span>`}</div></div>`}).join('');
+  if(archived.length){
+    html+=`<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px"><div style="font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Archived (${archived.length})</div>`;
+    html+=archived.map(s=>`<div style="margin-bottom:6px;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px dashed var(--border);opacity:.6;display:flex;align-items:center;justify-content:space-between"><span style="font-size:.85rem;color:var(--muted)">${esc(s.name)}</span><div style="display:flex;gap:6px"><button class="btn btn-outline btn-sm" onclick="unarchiveSite('${esc(s.id)}')" style="font-size:.66rem;padding:3px 8px;min-height:28px;color:var(--green);border-color:var(--green)">Restore</button><button class="btn btn-danger btn-sm" onclick="removeSiteRow('${esc(s.id)}')" style="font-size:.66rem;padding:3px 8px;min-height:28px">✕</button></div></div>`).join('');
+    html+=`</div>`;
+  }
+  c.innerHTML=html;refreshSiteSelect();
+}
+function refreshSiteSelect(){['siteSelect','editSite'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const prev=el.value,named=sites.filter(s=>s.name.trim()&&!s.archived);el.innerHTML=named.length?named.map(s=>`<option value="${esc(s.name)}">${esc(s.name)}</option>`).join(''):'<option value="">— add sites —</option>';if(prev&&named.find(s=>s.name===prev))el.value=prev})}
+async function archiveSite(id){const s=sites.find(x=>x.id===id);if(!s)return;s.archived=true;await dbPut(ST.sites,s);renderSiteRows();showToast(`${s.name} archived`,'ok')}
+async function unarchiveSite(id){const s=sites.find(x=>x.id===id);if(!s)return;s.archived=false;await dbPut(ST.sites,s);renderSiteRows();showToast(`${s.name} restored`,'ok')}
+async function addSiteRow(){const s={id:uid(),name:''};sites.push(s);await dbPut(ST.sites,s);renderSiteRows()}
+async function removeSiteRow(id){const active=sites.filter(s=>!s.archived);if(active.length<=1&&!sites.find(s=>s.id===id)?.archived){showToast('Need at least one active site',true);return}sites=sites.filter(s=>s.id!==id);await dbDelete(ST.sites,id);renderSiteRows()}
+async function updateSiteName(id,v){const s=sites.find(x=>x.id===id);if(!s)return;s.name=v;await dbPut(ST.sites,s);refreshSiteSelect()}
+
+// ═══════════════════════ GPS ═════════════════════════════════════
+function toggleGPS(){const t=document.getElementById('gpsToggle'),k=document.getElementById('gpsKnob'),tr=document.getElementById('gpsTrack'),bar=document.getElementById('gpsBar'),st=document.getElementById('gpsStatusText');if(gpsWatchId!==null){navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;gpsEnabled=false;t.checked=false;k.style.transform='translateX(0)';tr.style.background='var(--border)';bar.classList.remove('show');st.textContent='GPS disabled';currentGeofenceSite=null;return}if(!navigator.geolocation){showToast('GPS not available',true);t.checked=false;return}st.textContent='Requesting…';navigator.geolocation.getCurrentPosition(p=>{gpsEnabled=true;t.checked=true;k.style.transform='translateX(22px)';tr.style.background='var(--green)';lastGpsCoords={lat:p.coords.latitude,lng:p.coords.longitude};st.textContent=`Acquired (±${Math.round(p.coords.accuracy)}m)`;bar.classList.add('show');document.getElementById('gpsBarText').textContent='GPS Active';gpsWatchId=navigator.geolocation.watchPosition(onGpsUpdate,()=>{document.getElementById('gpsBarText').textContent='Signal lost…'},{enableHighAccuracy:true,maximumAge:10000,timeout:15000})},e=>{st.textContent='Denied: '+e.message;t.checked=false;showToast('Location unavailable',true)},{enableHighAccuracy:true,timeout:10000})}
+function onGpsUpdate(p){lastGpsCoords={lat:p.coords.latitude,lng:p.coords.longitude};const geo=sites.filter(s=>s.lat!=null);let cl=null,cd=Infinity;for(const s of geo){const d=haversine(lastGpsCoords.lat,lastGpsCoords.lng,s.lat,s.lng);if(d<=(s.radius||100)&&d<cd){cl=s;cd=d}}if(cl&&cl.id!==currentGeofenceSite){currentGeofenceSite=cl.id;document.getElementById('gpsBarText').textContent=`📍 ${cl.name} (${Math.round(cd)}m)`;document.getElementById('siteSelect').value=cl.name;showToast(`Detected: ${cl.name}`,'ok')}else if(!cl&&currentGeofenceSite){currentGeofenceSite=null;document.getElementById('gpsBarText').textContent='GPS Active — Left site'}}
+function haversine(a,b,c,d){const R=6371000,dL=(c-a)*Math.PI/180,dN=(d-b)*Math.PI/180,x=Math.sin(dL/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dN/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x))}
+function setSiteGPS(id){if(!navigator.geolocation){showToast('GPS unavailable',true);return}navigator.geolocation.getCurrentPosition(async p=>{const s=sites.find(x=>x.id===id);if(!s)return;s.lat=p.coords.latitude;s.lng=p.coords.longitude;s.radius=s.radius||100;await dbPut(ST.sites,s);renderSiteRows();showToast(`GPS set for ${s.name||'site'}`,'ok')},()=>showToast('Location failed',true),{enableHighAccuracy:true,timeout:10000})}
+function clearSiteGPS(id){const s=sites.find(x=>x.id===id);if(!s)return;delete s.lat;delete s.lng;delete s.radius;dbPut(ST.sites,s);renderSiteRows();showToast('GPS cleared','ok')}
+
+// ═══════════════════════ ROSTER ══════════════════════════════════
+function renderRosterList(){const c=document.getElementById('rosterList');if(!c)return;if(!roster.length){c.innerHTML='<div class="empty-msg" style="padding:16px 0">No crew yet.</div>';return}c.innerHTML=roster.map(r=>`<div style="display:grid;grid-template-columns:1fr 80px 48px;align-items:center;gap:8px;margin-bottom:10px"><input type="text" placeholder="Name" value="${esc(r.name)}" oninput="updateRosterName('${esc(r.id)}',this.value)"><input type="text" style="text-align:center;padding:8px" placeholder="Def hrs" value="${r.defaultHours||8}" inputmode="decimal" onchange="updateRosterHours('${esc(r.id)}',this.value)"><button class="btn btn-danger" style="padding:8px;min-height:46px;width:46px" onclick="removeRosterMember('${esc(r.id)}')">✕</button></div>`).join('')}
+async function addRosterRow(){const r={id:uid(),name:'',defaultHours:8};roster.push(r);await dbPut(ST.roster,r);renderRosterList();rebuildDayCrew();renderDayCrewList();renderGroupPills();updateShiftUI()}
+async function removeRosterMember(id){roster=roster.filter(r=>r.id!==id);dayCrew=dayCrew.filter(d=>d.rosterId!==id);await dbDelete(ST.roster,id);renderRosterList();renderDayCrewList();renderGroupPills();renderGroupList();updateShiftUI()}
+async function updateRosterName(id,v){const m=roster.find(r=>r.id===id);if(!m)return;m.name=v;await dbPut(ST.roster,m);renderDayCrewList();renderGroupList()}
+async function updateRosterHours(id,v){const m=roster.find(r=>r.id===id);if(!m)return;const h=parseHoursInput(v);m.defaultHours=h!==null?h:8;await dbPut(ST.roster,m)}
+
+// ═══════════════════════ EXCEL ═══════════════════════════════════
+function exportExcel(){if(!logEntries.length){showToast('No entries',true);return}const from=document.getElementById('filterFrom').value,to=document.getElementById('filterTo').value,sf=document.getElementById('filterSite').value;let d=logEntries;if(from)d=d.filter(e=>e.date>=from);if(to)d=d.filter(e=>e.date<=to);if(sf)d=d.filter(e=>e.site===sf);if(!d.length){showToast('No entries match filters',true);return}const rows=[['Date','Site','Site Hours','Shift Hours','Travel Hours','Break Hours','Crew Member','Crew Hours','Total Crew Hours','Notes']];for(const e of d){const crew=Array.isArray(e.crew)&&e.crew.length?e.crew:[{name:'—',hours:0}];crew.forEach((c,i)=>rows.push([formatDate(e.date),e.site,i===0?(parseFloat(e.siteHrs)||0):'',i===0?(e.shiftHrs!=null?parseFloat(e.shiftHrs):''):'',i===0?(e.travelHrs!=null?parseFloat(e.travelHrs):''):'',i===0?(e.breakHrs!=null?parseFloat(e.breakHrs):''):'',c.name||'Unnamed',parseFloat(c.hours)||0,i===0?(parseFloat(e.totalCrewHrs)||0):'',i===0?(e.notes||''):'']))}const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:12},{wch:20},{wch:10},{wch:10},{wch:11},{wch:10},{wch:20},{wch:11},{wch:14},{wch:28}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Time Log');XLSX.writeFile(wb,`TimeLog_${new Date().toISOString().split('T')[0]}.xlsx`);showToast(`Exported ${d.length} entries`,'ok')}
+
+// ═══════════════════════ SYNC TO GOOGLE SHEETS ═══════════════════
+
+let syncSettings={id:'syncSettings',crewLeadName:'',sheetsUrl:''};
+let syncQueue=[]; // entry IDs pending sync
+let isSyncing=false;
+
+async function loadSyncSettings(){
+  const saved=await dbGet(ST.shift,'syncSettings');
+  if(saved)syncSettings=saved;
+  document.getElementById('settingsName').value=syncSettings.crewLeadName||'';
+  document.getElementById('settingsUrl').value=syncSettings.sheetsUrl||'';
+  updateSyncIndicator();
+  updateSyncStats();
+}
+
+async function saveSettings(){
+  syncSettings.crewLeadName=document.getElementById('settingsName').value.trim();
+  syncSettings.sheetsUrl=document.getElementById('settingsUrl').value.trim();
+  await dbPut(ST.shift,syncSettings);
+  showToast('Settings saved','ok');
+  updateSyncIndicator();
+  updateSyncStats();
+  // Try syncing any pending entries
+  if(syncSettings.sheetsUrl)syncNow();
+}
+
+function updateSyncIndicator(){
+  const el=document.getElementById('syncIndicator'),txt=document.getElementById('syncText');
+  const pending=logEntries.filter(e=>!e.synced).length;
+  if(!syncSettings.sheetsUrl){
+    el.className='sync-indicator sync-error';txt.textContent='No URL';
+  } else if(pending>0){
+    el.className='sync-indicator sync-pending';txt.textContent=`${pending} pending`;
+  } else {
+    el.className='sync-indicator sync-ok';txt.textContent='✓ Synced';
+  }
+}
+
+function updateSyncStats(){
+  const el=document.getElementById('syncStats');if(!el)return;
+  const total=logEntries.length,synced=logEntries.filter(e=>e.synced).length,pending=total-synced;
+  el.innerHTML=syncSettings.sheetsUrl
+    ?`<strong>Sync status:</strong> ${synced} synced · ${pending} pending · ${total} total`
+    :'<strong>Not connected.</strong> Paste your Google Sheets API URL above to enable sync.';
+}
+
+async function syncNow(){
+  if(isSyncing||!syncSettings.sheetsUrl)return;
+  const unsynced=logEntries.filter(e=>!e.synced);
+  if(!unsynced.length){updateSyncIndicator();return}
+
+  isSyncing=true;
+  const el=document.getElementById('syncIndicator'),txt=document.getElementById('syncText');
+  el.className='sync-indicator sync-pending';txt.textContent='Syncing…';
+
+  // Build payload
+  const payload=unsynced.map(e=>({
+    entryId:e.id,
+    date:formatDate(e.date),
+    submittedAt:new Date().toLocaleString('en-US'),
+    crewLead:syncSettings.crewLeadName||'Unknown',
+    site:e.site,
+    siteHrs:e.siteHrs,
+    shiftHrs:e.shiftHrs,
+    travelHrs:e.travelHrs,
+    breakHrs:e.breakHrs,
+    crewMembers:(Array.isArray(e.crew)?e.crew:[]).map(c=>c.name).join(', '),
+    crewCount:e.crewCount,
+    totalCrewHrs:e.totalCrewHrs,
+    notes:e.notes||''
+  }));
+
+  try{
+    const resp=await fetch(syncSettings.sheetsUrl,{
+      method:'POST',
+      headers:{'Content-Type':'text/plain'},
+      body:JSON.stringify(payload),
+      mode:'no-cors'
+    });
+    // no-cors means we can't read the response, but if fetch didn't throw, it likely worked
+    // Mark entries as synced
+    for(const e of unsynced){e.synced=true;await dbPut(ST.entries,e)}
+    updateSyncIndicator();updateSyncStats();
+    showToast(`${unsynced.length} entries synced ✓`,'ok');
+  }catch(err){
+    console.error('Sync failed:',err);
+    el.className='sync-indicator sync-error';txt.textContent='Sync failed';
+    showToast('Sync failed — will retry','error');
+  }
+  isSyncing=false;
+}
+
+function manualSync(){
+  if(!syncSettings.sheetsUrl){showToast('Set up Google Sheets URL on the Crew tab first',true);return}
+  syncNow();
+}
+
+// Auto-sync when back online
+window.addEventListener('online',()=>{if(syncSettings.sheetsUrl)setTimeout(syncNow,2000)});
+
+// ═══════════════════════ BOOT ════════════════════════════════════
+init().then(()=>loadSyncSettings()).catch(err=>{console.error('Init failed:',err);document.getElementById('loadingOverlay').classList.add('hidden');showToast('Failed to load',true)});
+</script>
+</body>
+</html>
